@@ -56,7 +56,7 @@ URL juga ditulis ke `~/azura-linux/urls.txt` (dan `~/linux_urls.txt` untuk kompa
 Buka salah satu:
 
 - Browser Android: `http://127.0.0.1:5000/`
-- **APK Azura Linux** (WebView ke dasbor yang sama): [AzuraLinux.apk — Release v1.0](https://github.com/amf85656-coder/azura-linux-apk/releases/download/v1.0/AzuraLinux.apk) (repo: [azura-linux-apk](https://github.com/amf85656-coder/azura-linux-apk), package `com.r9k.azuralinux`)
+- **APK Azura Linux** (WebView ke dasbor yang sama): [AzuraLinux.apk — Release v2.0](https://github.com/amf85656-coder/azura-linux-apk/releases/download/v2.0/AzuraLinux.apk) (repo: [azura-linux-apk](https://github.com/amf85656-coder/azura-linux-apk), package `com.r9k.azuralinux`)
 
 ## Isi repo
 
@@ -134,7 +134,7 @@ curl -N -X POST http://127.0.0.1:5000/api/run-linux \
 ## APK Android
 
 - Repositori APK: https://github.com/amf85656-coder/azura-linux-apk
-- Rilis v1.0: https://github.com/amf85656-coder/azura-linux-apk/releases/download/v1.0/AzuraLinux.apk
+- Rilis v2.0: https://github.com/amf85656-coder/azura-linux-apk/releases/download/v2.0/AzuraLinux.apk
 - Package: `com.r9k.azuralinux`
 
 APK memakai WebView native Kotlin dengan state machine `BOOT -> CONNECT -> DASHBOARD/OFFLINE` dan bridge `AndroidBridge`.

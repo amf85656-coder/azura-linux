@@ -869,7 +869,7 @@ echo " Status inti    : $STATUS"
 echo " Mulai aplikasi : bash ~/start-linux.sh"
 echo " Dasbor Flask   : http://127.0.0.1:5000/"
 echo " Terminal ttyd  : http://127.0.0.1:7681/"
-echo " APK Android    : https://github.com/amf85656-coder/azura-linux-apk/releases/download/v1.0/AzuraLinux.apk"
+echo " APK Android    : https://github.com/amf85656-coder/azura-linux-apk/releases/download/v2.0/AzuraLinux.apk"
 echo " Log lengkap    : $LOG_FILE"
 echo "======================================================="
 
