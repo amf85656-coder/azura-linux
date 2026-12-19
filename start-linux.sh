@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start-linux.sh - Jalankan terminal web Ubuntu (ttyd :7681) + dasbor Azura (Flask :5000).
+# start-linux.sh (Azura Linux v2.0) - Jalankan terminal web Linux (ttyd :7681) + dasbor Azura (Flask :5000).
 # Non-interaktif dan idempotent: jika port sudah dipakai, proses yang ada dipakai ulang.
 #
 #   - Distro dibaca dari /tmp/azura-distro (fallback: deteksi ubuntu/debian/alpine, lalu "ubuntu").

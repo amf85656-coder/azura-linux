@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# setup.sh - Installer satu-perintah Azura Linux untuk Termux (Android).
+# setup.sh - Installer satu-perintah Azura Linux v2.0 untuk Termux (Android).
 #
 #   - Non-interaktif, idempotent (aman dijalankan berulang kali).
-#   - Memasang: proot-distro + distro (ubuntu -> debian -> alpine),
-#     paket apt, tool pip, go, gem, git, dan opsional (metasploit, dll)
-#     sesuai tools-list.txt, lalu server.py + start-linux.sh.
+#   - Memasang SEMUA tool Linux tanpa terkecuali sesuai tools-list.txt:
+#     proot-distro + distro (ubuntu -> debian -> alpine), paket apt, tool pip,
+#     go, gem, git, framework external (metasploit-framework, ghidra), lalu
+#     server.py + start-linux.sh.
 #   - Log lengkap + ringkasan status: ~/azura-linux/install-log.txt
 #
 # Pemakaian:
@@ -13,6 +14,7 @@
 
 set -euo pipefail
 
+AZURA_VERSION="2.0"
 REPO_URL="${AZURA_REPO_URL:-https://github.com/amf85656-coder/azura-linux.git}"
 RAW_BASE="${AZURA_RAW_BASE:-https://raw.githubusercontent.com/amf85656-coder/azura-linux/main}"
 HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
@@ -42,7 +44,6 @@ save_distro() {
         fi
     done < <(distro_file_candidates)
 }
-OPTIONAL_MIN_GB="${AZURA_OPTIONAL_MIN_GB:-4}"
 SKIP_OPTIONAL="${AZURA_SKIP_OPTIONAL:-0}"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -60,7 +61,7 @@ warn() { echo "[setup][WARN] $*"; }
 fail() { echo "[setup][FATAL] $*"; }
 
 echo "================================================================"
-echo " Azura Linux - setup.sh"
+echo " Azura Linux v${AZURA_VERSION} - setup.sh"
 echo " Waktu : $(date '+%Y-%m-%d %H:%M:%S %z')"
 echo " Host  : $(uname -a)"
 echo "================================================================"
@@ -139,7 +140,7 @@ extract_section() {
                 else if (l ~ /^# go tools/) cur = "go"
                 else if (l ~ /^# ruby/) cur = "gem"
                 else if (l ~ /^# git repos/) cur = "git"
-                else if (l ~ /^# opsional/ || l ~ /^# optional/) cur = "optional"
+                else if (l ~ /^# external/ || l ~ /^# opsional/ || l ~ /^# optional/) cur = "external"
                 next
             }
             if (t != "" && cur == sec) print t
@@ -152,12 +153,12 @@ extract_section pip      > "$TMP_WORK/pip.list"
 extract_section go       > "$TMP_WORK/go.list"
 extract_section gem      > "$TMP_WORK/gem.list"
 extract_section git      > "$TMP_WORK/git.list"
-extract_section optional > "$TMP_WORK/optional.list"
-grep -v '^metasploit-framework$' "$TMP_WORK/optional.list" > "$TMP_WORK/optional-apt.list" || true
-grep '^metasploit-framework$' "$TMP_WORK/optional.list" > "$TMP_WORK/optional-msf.list" || true
+extract_section external > "$TMP_WORK/external.list"
+grep -v '^metasploit-framework$' "$TMP_WORK/external.list" > "$TMP_WORK/external-other.list" || true
+grep '^metasploit-framework$' "$TMP_WORK/external.list" > "$TMP_WORK/external-msf.list" || true
 
 count_lines() { wc -l < "$1" 2>/dev/null | tr -d '[:space:]'; }
-say "Daftar tool: apt=$(count_lines "$TMP_WORK/apt.list") pip=$(count_lines "$TMP_WORK/pip.list") go=$(count_lines "$TMP_WORK/go.list") gem=$(count_lines "$TMP_WORK/gem.list") git=$(count_lines "$TMP_WORK/git.list") opsional=$(count_lines "$TMP_WORK/optional.list")"
+say "Daftar tool: apt=$(count_lines "$TMP_WORK/apt.list") pip=$(count_lines "$TMP_WORK/pip.list") go=$(count_lines "$TMP_WORK/go.list") gem=$(count_lines "$TMP_WORK/gem.list") git=$(count_lines "$TMP_WORK/git.list") external=$(count_lines "$TMP_WORK/external.list")"
 
 # ------------------------------------------------------------------
 # 3. Paket dasar Termux + Flask untuk server.py
@@ -307,9 +308,20 @@ while IFS= read -r p; do
         python3-venv) ap="" ;;
         build-essential) ap="build-base" ;;
         libpq-dev) ap="postgresql-dev" ;;
+        libpcap-dev) ap="libpcap-dev" ;;
+        ruby-dev) ap="ruby-dev" ;;
+        libssl-dev) ap="openssl-dev" ;;
+        zlib1g-dev) ap="zlib-dev" ;;
+        libcurl4-openssl-dev) ap="curl-dev" ;;
+        libxml2-dev) ap="libxml2-dev" ;;
+        libxslt1-dev) ap="libxslt-dev" ;;
+        libjpeg-dev) ap="libjpeg-turbo-dev" ;;
+        libfreetype-dev) ap="freetype-dev" ;;
+        pkg-config) ap="pkgconf" ;;
+        openjdk-21-jre-headless) ap="openjdk21-jre-headless" ;;
         golang-go) ap="go" ;;
         ttyd) ap="" ;;
-        ffuf|gobuster) ap="" ;;
+        ffuf|gobuster|whatweb|dirb|wfuzz|openssh-client|bettercap|hping3|masscan|aircrack-ng|radare2) ap="" ;;
         *) ap="$p" ;;
     esac
     if [ -z "$ap" ]; then
@@ -651,26 +663,39 @@ if [ -d /root/wifite2 ]; then
         make_wrap wifite /root/wifite2/wifite.py python3 || true
     fi
 fi
+if command -v photon >/dev/null 2>&1; then
+    echo "[git][OK] photon (sudah ada)"
+elif [ -f /root/photon/photon.py ] || [ -f /opt/azura-tools/Photon/photon.py ]; then
+    photon_script=/root/photon/photon.py
+    [ -f "$photon_script" ] || photon_script=/opt/azura-tools/Photon/photon.py
+    photon_req="$(dirname "$photon_script")/requirements.txt"
+    if [ -f "$photon_req" ] && [ -x "$VENV_PIP" ]; then
+        "$VENV_PIP" install --quiet --no-input --disable-pip-version-check -r "$photon_req" >/dev/null 2>&1 \
+            && echo "[git][OK] deps photon terpasang di /opt/azura-venv" \
+            || echo "[git][WARN] deps photon gagal sebagian (dicatat)"
+    fi
+    interp=python3
+    [ -x "$VENV_PY" ] && interp="$VENV_PY"
+    make_wrap photon "$photon_script" "$interp" || true
+fi
 echo "[git] selesai"
 EOS_GIT
 pdist sh "$TMP_WORK/in_git.sh" "$TMP_WORK/git.list" || warn "Tahap git melaporkan error (lihat log di atas)"
 
 # ------------------------------------------------------------------
-# 10. Tool opsional (hanya jika ruang penyimpanan > OPTIONAL_MIN_GB)
+# 10. Tool external: metasploit-framework + ghidra (SEMUA dipasang, tanpa terkecuali)
 # ------------------------------------------------------------------
-say "== [8/10] Tool opsional =="
+say "== [8/10] Tool external (framework / reverse engineering) =="
 FREE_KB="$(df -Pk "$HOME_DIR" 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)"
 FREE_KB="${FREE_KB:-0}"
 FREE_GB=$(( FREE_KB / 1024 / 1024 ))
-say "Ruang bebas penyimpanan: ${FREE_GB} GB (syarat opsional: > ${OPTIONAL_MIN_GB} GB)"
+say "Ruang bebas penyimpanan: ${FREE_GB} GB"
 
 if [ "$SKIP_OPTIONAL" = "1" ]; then
-    warn "AZURA_SKIP_OPTIONAL=1; tool opsional dilewati"
-elif [ "$FREE_GB" -le "$OPTIONAL_MIN_GB" ]; then
-    warn "Ruang bebas <= ${OPTIONAL_MIN_GB} GB; tool opsional dilewati (dicatat)"
+    warn "AZURA_SKIP_OPTIONAL=1; tool external (metasploit-framework, ghidra) dilewati"
 else
     # 10a. metasploit-framework
-    if [ -s "$TMP_WORK/optional-msf.list" ]; then
+    if [ -s "$TMP_WORK/external-msf.list" ]; then
         if pdist bash -c 'command -v msfconsole >/dev/null 2>&1 || [ -x /opt/metasploit-framework/bin/msfconsole ]' >/dev/null 2>&1; then
             ok "metasploit-framework sudah terpasang"
             pdist bash -c 'if [ -x /opt/metasploit-framework/bin/msfconsole ] && [ ! -e /usr/local/bin/msfconsole ]; then ln -sf /opt/metasploit-framework/bin/msfconsole /usr/local/bin/msfconsole; fi' >/dev/null 2>&1 || true
@@ -684,39 +709,72 @@ else
                     warn "metasploit-framework: installer selesai tetapi msfconsole tidak ditemukan (dicatat)"
                 fi
             else
-                warn "metasploit-framework gagal dipasang via Rapid7 installer (dicatat, dilewati)"
+                warn "metasploit-framework gagal dipasang via Rapid7 installer (dicatat)"
             fi
         fi
     fi
-    # 10b. paket apt opsional (radare2, bettercap, masscan, aircrack-ng, hping3)
-    if [ -s "$TMP_WORK/optional-apt.list" ]; then
-        if pdist bash -c 'command -v apt-get >/dev/null 2>&1'; then
-            cat > "$TMP_WORK/in_optional.sh" <<'EOS_OPT'
-#!/bin/sh
+    # 10b. ghidra (release GitHub + JDK 21; fallback salinan lokal dari Termux)
+    if grep -qx 'ghidra' "$TMP_WORK/external-other.list" 2>/dev/null; then
+        if pdist bash -c 'command -v ghidra >/dev/null 2>&1 || [ -f /opt/ghidra/ghidraRun ]' >/dev/null 2>&1; then
+            ok "ghidra sudah terpasang"
+            pdist bash -c 'if [ -f /opt/ghidra/ghidraRun ]; then chmod +x /opt/ghidra/ghidraRun /opt/ghidra/support/analyzeHeadless 2>/dev/null || true; [ -e /usr/local/bin/ghidra ] || ln -sf /opt/ghidra/ghidraRun /usr/local/bin/ghidra; fi' >/dev/null 2>&1 || true
+        else
+            say "Memasang ghidra (release GitHub + JDK 21) ..."
+            cat > "$TMP_WORK/in_ghidra.sh" <<'EOS_GHIDRA'
+#!/bin/bash
 set -u
 export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none
-LIST="$1"
-while IFS= read -r p; do
-    [ -z "$p" ] && continue
-    if dpkg-query -W -f='${Status}\n' "$p" 2>/dev/null | grep -q "install ok installed"; then
-        echo "[opsional][OK] $p (sudah terpasang)"
-    elif apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$p" >/dev/null 2>&1; then
-        echo "[opsional][OK] $p"
-    else
-        echo "[opsional][FAIL] $p (dicatat, dilewati)"
+if [ ! -d /opt/ghidra ] || ! command -v java >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get install -y --no-install-recommends openjdk-21-jre-headless unzip >/dev/null 2>&1 \
+            || apt-get install -y --no-install-recommends default-jre-headless unzip >/dev/null 2>&1 \
+            || echo "[ghidra][WARN] paket JDK/unzip gagal dipasang; lanjut bila java sudah ada"
     fi
-done < "$LIST"
-EOS_OPT
-            pdist sh "$TMP_WORK/in_optional.sh" "$TMP_WORK/optional-apt.list" || warn "Tahap opsional apt melaporkan error"
-        elif pdist sh -c 'command -v apk >/dev/null 2>&1'; then
-            while IFS= read -r p; do
-                [ -z "$p" ] && continue
-                if pdist sh -c "apk info -e '$p' >/dev/null 2>&1 || apk add --no-cache --quiet '$p' >/dev/null 2>&1"; then
-                    ok "opsional $p terpasang"
-                else
-                    warn "opsional $p gagal (dicatat, dilewati)"
-                fi
-            done < "$TMP_WORK/optional-apt.list"
+fi
+if [ ! -d /opt/ghidra ]; then
+    local_copy=/data/data/com.termux/files/home/ghidra_12.2_PUBLIC
+    if [ -d "$local_copy" ]; then
+        echo "[ghidra] menyalin salinan lokal $local_copy ke /opt/ghidra"
+        cp -a "$local_copy" /opt/ghidra 2>/dev/null || rm -rf /opt/ghidra 2>/dev/null || true
+    fi
+fi
+if [ ! -d /opt/ghidra ]; then
+    zip_url="$(curl -fsSL -m 30 https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest 2>/dev/null \
+        | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+    a=[x.get("browser_download_url","") for x in d.get("assets",[]) if x.get("name","").endswith(".zip")]
+    print(a[0] if a else "")
+except Exception:
+    print("")' 2>/dev/null || true)"
+    [ -z "$zip_url" ] && zip_url="https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip"
+    echo "[ghidra] mengunduh $zip_url"
+    rm -rf /tmp/azura-dl-ghidra /opt/ghidra-extract
+    mkdir -p /tmp/azura-dl-ghidra /opt/ghidra-extract
+    if timeout 1500 curl -fsSL --retry 2 -m 1200 "$zip_url" -o /tmp/azura-dl-ghidra/ghidra.zip \
+       && unzip -qo /tmp/azura-dl-ghidra/ghidra.zip -d /opt/ghidra-extract; then
+        gdir="$(find /opt/ghidra-extract -maxdepth 1 -type d -name 'ghidra_*' | head -1)"
+        if [ -n "$gdir" ]; then mv "$gdir" /opt/ghidra; fi
+    fi
+    rm -rf /tmp/azura-dl-ghidra /opt/ghidra-extract
+fi
+if [ -d /opt/ghidra ]; then
+    chmod +x /opt/ghidra/ghidraRun /opt/ghidra/support/analyzeHeadless 2>/dev/null || true
+    ln -sf /opt/ghidra/ghidraRun /usr/local/bin/ghidra
+    ln -sf /opt/ghidra/ghidraRun /usr/local/bin/ghidraRun
+    ln -sf /opt/ghidra/support/analyzeHeadless /usr/local/bin/analyzeHeadless
+    echo "[ghidra][OK] terpasang di /opt/ghidra"
+else
+    echo "[ghidra][FAIL] gagal memasang Ghidra (dicatat)"
+fi
+EOS_GHIDRA
+            pdist bash "$TMP_WORK/in_ghidra.sh" || warn "Tahap ghidra melaporkan error (dicatat)"
+            if pdist bash -c 'command -v ghidra >/dev/null 2>&1 || [ -f /opt/ghidra/ghidraRun ]' >/dev/null 2>&1; then
+                pdist bash -c '[ -f /opt/ghidra/ghidraRun ] && { chmod +x /opt/ghidra/ghidraRun /opt/ghidra/support/analyzeHeadless 2>/dev/null || true; [ -e /usr/local/bin/ghidra ] || ln -sf /opt/ghidra/ghidraRun /usr/local/bin/ghidra; }' >/dev/null 2>&1 || true
+                ok "ghidra terpasang"
+            else
+                warn "ghidra gagal dipasang (dicatat)"
+            fi
         fi
     fi
 fi
@@ -755,12 +813,13 @@ check_one() {
     if [ -n "$found" ]; then echo "OK $spec"; else echo "MISS $spec"; fi
 }
 for spec in \
-    nmap sqlmap nikto hydra john hashcat tcpdump git curl wget jq openssl nc socat \
-    ruby perl python3 gem wpscan ffuf gobuster nuclei subfinder httpx amass dalfox \
-    ttyd msfconsole radare2 bettercap masscan aircrack-ng hping3 \
+    nmap sqlmap nikto whatweb dirb wfuzz hydra john hashcat tcpdump git curl \
+    wget jq openssl nc socat ssh ruby perl python3 \
+    gem wpscan ffuf gobuster nuclei subfinder httpx amass dalfox \
+    ttyd msfconsole radare2 bettercap masscan aircrack-ng hping3 ghidra \
     sherlock maigret holehe ignorant "social-analyzer|social_analyzer" \
     "emailharvester|EmailHarvester" toutatis "theHarvester|theharvester" \
-    spiderfoot ghunt blackbird xsser commix "rsf|routersploit" wifite; do
+    spiderfoot ghunt blackbird xsser photon commix "rsf|routersploit" wifite; do
     check_one "$spec"
 done
 EOS_VER
@@ -799,8 +858,9 @@ STATUS="OK"
 [ "$CORE_FAIL" -ne 0 ] && STATUS="GAGAL"
 
 echo
-echo "================ RINGKASAN AZURA LINUX ================"
+echo "================ RINGKASAN AZURA LINUX v${AZURA_VERSION} ================"
 echo " Waktu          : $(date '+%Y-%m-%d %H:%M:%S %z')"
+echo " Versi          : $AZURA_VERSION"
 echo " Distro         : $DISTRO"
 echo " Tool OK        : $OK_COUNT"
 echo " Tool MISS      : $MISS_COUNT"

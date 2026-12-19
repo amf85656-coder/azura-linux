@@ -1,18 +1,22 @@
-# Azura Linux - daftar tool Linux yang di-install setup.sh ke dalam proot distro.
+# Azura Linux v2.0 - daftar lengkap tool Linux yang di-install setup.sh ke dalam proot distro.
+# Mulai v2.0 SEMUA tool dipasang tanpa terkecuali (non-interaktif, idempotent).
 # Format satu entri per baris; baris komentar diawali '#'.
 #
 # Penanda kategori:
-#   apt      : paket apt (Ubuntu/Debian)
+#   apt      : paket apt (Ubuntu/Debian) / apk (Alpine)
 #   pip      : paket Python (pip, dipasang di /opt/azura-venv lalu di-symlink)
 #   go       : <nama-perintah> <module@version>  (go install)
 #   gem      : permata Ruby (gem install)
 #   git      : <nama> <url-repo>  (git clone ke /root/<nama>)
-#   opsional : dipasang jika ruang penyimpanan cukup (> 4 GB)
+#   external : framework/RE yang diunduh di luar apt/pip (metasploit-framework, ghidra)
 
 # apt packages
 nmap
 nikto
 sqlmap
+whatweb
+dirb
+wfuzz
 tcpdump
 hydra
 john
@@ -24,6 +28,7 @@ jq
 openssl
 netcat-openbsd
 socat
+openssh-client
 ruby
 perl
 python3
@@ -32,11 +37,29 @@ python3-venv
 build-essential
 libpcap-dev
 libpq-dev
+ruby-dev
+libssl-dev
+zlib1g-dev
+libcurl4-openssl-dev
+libxml2-dev
+libxslt1-dev
+libjpeg-dev
+libfreetype-dev
+pkg-config
+gnupg
+unzip
+openjdk-21-jre-headless
 golang-go
+ca-certificates
 ttyd
 ffuf
 gobuster
-ca-certificates
+# network / reverse engineering
+bettercap
+hping3
+masscan
+aircrack-ng
+radare2
 
 # pip packages
 sherlock-project
@@ -69,11 +92,8 @@ wpscan
 commix https://github.com/commixproject/commix.git
 router-sploit https://github.com/threat9/routersploit.git
 wifite2 https://github.com/derv82/wifite2.git
+photon https://github.com/s0md3v/Photon.git
 
-# opsional jika muat
+# external (framework / reverse engineering)
 metasploit-framework
-radare2
-bettercap
-masscan
-aircrack-ng
-hping3
+ghidra

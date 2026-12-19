@@ -2,6 +2,7 @@ from flask import Flask, request, Response, render_template_string
 import subprocess, threading, os, json, shlex
 
 app = Flask(__name__)
+AZURA_VERSION = "2.0"
 
 # Terminal Linux (ttyd :7681) dan dasbor ini (:5000) dijalankan oleh ~/start-linux.sh.
 # Server ini tidak lagi menjalankan ttyd/opencode otomatis agar port 7681 tidak bentrok.
@@ -243,7 +244,7 @@ HTML = r'''
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>AZURA // Termux Arsenal</title>
+<title>AZURA // Termux Arsenal v2.0</title>
 <style>
 :root{--bg:#04070a;--g:#00ff9c;--c:#00d9ff;--p:#ff2d75;--a:#ffb020;--r:#ff3b4e;--line:rgba(0,255,156,.16)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -487,7 +488,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     <div class="chips">
       <span class="chip"><span class="dot"></span>SYSTEM ONLINE</span>
       <span class="chip">MODULES <strong id="chipTotal">0</strong></span>
-      <span class="chip">ARM64 // ANDROID</span>
+      <span class="chip">v2.0 // ARM64 // ANDROID</span>
     </div>
 
     <section class="stats">
@@ -503,7 +504,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
       <span><i style="background:var(--a);box-shadow:0 0 8px var(--a)"></i>Interactive</span>
       <span><i style="background:var(--c);box-shadow:0 0 8px var(--c)"></i>Info / Link</span>
     </div>
-    <div class="footer">R9K // AZURA — TERMUX ARSENAL</div>
+    <div class="footer">R9K // AZURA — TERMUX ARSENAL · v2.0</div>
   </section>
 
   <!-- CATEGORY -->
@@ -639,7 +640,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   // ==== PENJELASAN TIAP TOOL ====
   const TOOL_META = {
     linux_terminal: {
-      f: 'Membuka terminal Ubuntu Linux (proot-distro) yang berjalan di Termux melalui ttyd pada port 7681 dalam tampilan layar penuh.',
+      f: 'Membuka terminal Linux (proot-distro) yang berjalan di Termux melalui ttyd pada port 7681 dalam tampilan layar penuh.',
       u: 'Jalankan bash ~/start-linux.sh di Termux, lalu tekan LANJUT untuk membuka terminal web di http://127.0.0.1:7681/. Jika ttyd tidak aktif, gunakan SSH ke Ubuntu sebagai alternatif (sshd di dalam proot) atau nyalakan ulang lewat start-linux.sh.'
     },
     sherlock: {
@@ -1241,8 +1242,9 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   const bootFill = document.getElementById('bootFill');
   const bootCaption = document.getElementById('bootCaption');
 
+  const APP_VERSION = '2.0';
   const BOOT = [
-    ['[BOOT] AZURA OS v1.0', ''],
+    ['[BOOT] AZURA OS v' + APP_VERSION, ''],
     ['[BOOT] Initializing kernel...', 'dim'],
     ['[OK]   Kernel initialized', 'ok'],
     ['[BOOT] Loading modules...', 'dim'],
@@ -1253,6 +1255,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     ['[BOOT] Loading core services...', 'dim'],
     ['[OK]   OpenCode: attached', 'ok'],
     ['[OK]   Cloudflared: tunnel ready', 'ok'],
+    ['[OK]   Linux tools: 46 verified', 'ok'],
     ['[OK]   All systems nominal', 'ok'],
     ['[BOOT] Welcome, operator.', '']
   ];
@@ -1380,7 +1383,8 @@ def api_stream():
 @app.route('/api/linux-tools')
 def api_linux_tools():
     tools, missing, err = check_linux_tools()
-    payload = {"tools": tools, "missing": missing, "count": len(tools), "status": "OK"}
+    payload = {"tools": tools, "missing": missing, "count": len(tools),
+               "status": "OK", "version": AZURA_VERSION}
     if err:
         payload["error"] = err
     return Response(json.dumps(payload), mimetype='application/json',
