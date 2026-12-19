@@ -50,6 +50,168 @@ def build_cmd(tool, target):
         target = target.rstrip("/") + "/FUZZ"
     return tpl.replace("{t}", shlex.quote(target))
 
+DISTRO_NAME = "ubuntu"
+LINUX_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# Spesifikasi tool Linux yang berjalan DI DALAM proot Ubuntu.
+# candidates = nama perintah yang dicek di dalam proot; yang pertama ditemukan dipakai.
+LINUX_TOOL_SPECS = [
+    # Web / exploit
+    {"name": "nmap", "label": "Nmap", "candidates": ["nmap"], "category": "Web / Exploit", "icon": "radar", "ph": "-sV -T4 127.0.0.1",
+     "description": "Pemindai port dan layanan jaringan pada host target.", "usage": "Contoh: -sV -T4 127.0.0.1"},
+    {"name": "nikto", "label": "Nikto", "candidates": ["nikto"], "category": "Web / Exploit", "icon": "bug", "ph": "-h http://127.0.0.1:8080",
+     "description": "Scanner kerentanan web server dan file/direktori sensitif.", "usage": "Contoh: -h http://127.0.0.1:8080"},
+    {"name": "sqlmap", "label": "SQLmap", "candidates": ["sqlmap"], "category": "Web / Exploit", "icon": "db", "ph": "-u http://127.0.0.1:8080/?id=1 --batch",
+     "description": "Deteksi dan eksploitasi SQL Injection secara otomatis.", "usage": "Contoh: -u http://127.0.0.1:8080/?id=1 --batch"},
+    {"name": "nuclei", "label": "Nuclei", "candidates": ["nuclei"], "category": "Web / Exploit", "icon": "atom", "ph": "-u http://127.0.0.1:8080",
+     "description": "Scanner kerentanan berbasis template komunitas.", "usage": "Contoh: -u http://127.0.0.1:8080"},
+    {"name": "gobuster", "label": "Gobuster", "candidates": ["gobuster"], "category": "Web / Exploit", "icon": "folder", "ph": "dir -u http://127.0.0.1:8080 -w /usr/share/wordlists/dirb/common.txt",
+     "description": "Brute-force direktori, file, DNS, dan virtual host.", "usage": "Contoh: dir -u http://127.0.0.1:8080 -w /usr/share/wordlists/dirb/common.txt"},
+    {"name": "ffuf", "label": "FFUF", "candidates": ["ffuf"], "category": "Web / Exploit", "icon": "sliders", "ph": "-u http://127.0.0.1:8080/FUZZ -w /usr/share/wordlists/dirb/common.txt",
+     "description": "Fuzzing web cepat dengan penanda FUZZ.", "usage": "Contoh: -u http://127.0.0.1:8080/FUZZ -w /usr/share/wordlists/dirb/common.txt"},
+    {"name": "commix", "label": "Commix", "candidates": ["commix"], "category": "Web / Exploit", "icon": "terminal", "ph": "-u http://127.0.0.1:8080/?id=1 --batch",
+     "description": "Penguji kerentanan command injection pada aplikasi web.", "usage": "Contoh: -u http://127.0.0.1:8080/?id=1 --batch"},
+    {"name": "dalfox", "label": "Dalfox", "candidates": ["dalfox"], "category": "Web / Exploit", "icon": "code", "ph": "url http://127.0.0.1:8080",
+     "description": "Scanner XSS modern berbasis Go.", "usage": "Contoh: url http://127.0.0.1:8080"},
+    {"name": "wpscan", "label": "WPScan", "candidates": ["wpscan"], "category": "Web / Exploit", "icon": "hook", "ph": "--url http://127.0.0.1:8080 --enumerate vp",
+     "description": "Scanner kerentanan WordPress.", "usage": "Contoh: --url http://127.0.0.1:8080 --enumerate vp"},
+    {"name": "hydra", "label": "Hydra", "candidates": ["hydra"], "category": "Web / Exploit", "icon": "crosshair", "ph": "-h",
+     "description": "Pemecah login online untuk berbagai protokol.", "usage": "Contoh: -l admin -P wordlist.txt ssh://127.0.0.1"},
+    {"name": "john", "label": "John the Ripper", "candidates": ["john"], "category": "Web / Exploit", "icon": "mask", "ph": "--test",
+     "description": "Password cracker offline serbaguna.", "usage": "Contoh: hash.txt --wordlist=wordlist.txt"},
+    {"name": "hashcat", "label": "Hashcat", "candidates": ["hashcat"], "category": "Web / Exploit", "icon": "sliders", "ph": "--help",
+     "description": "Password recovery/hash cracking berbasis GPU/CPU.", "usage": "Contoh: -m 0 -a 0 hash.txt wordlist.txt"},
+    {"name": "metasploit-framework", "label": "Metasploit", "candidates": ["msfconsole"], "category": "Web / Exploit", "icon": "bomb", "ph": "-q -x 'version; exit'",
+     "description": "Framework eksploitasi dan pengujian penetrasi.", "usage": "Contoh: -q -x 'version; exit'"},
+    {"name": "amass", "label": "Amass", "candidates": ["amass"], "category": "Web / Exploit", "icon": "network", "ph": "enum -d example.com",
+     "description": "Pemetaan aset dan enumerasi subdomain OWASP.", "usage": "Contoh: enum -d example.com"},
+    {"name": "subfinder", "label": "Subfinder", "candidates": ["subfinder"], "category": "Web / Exploit", "icon": "search", "ph": "-d example.com",
+     "description": "Enumerasi subdomain pasif.", "usage": "Contoh: -d example.com"},
+    {"name": "httpx", "label": "httpx", "candidates": ["httpx"], "category": "Web / Exploit", "icon": "globe", "ph": "-u http://127.0.0.1:8080 -silent",
+     "description": "Probe HTTP/HTTPS cepat untuk host dan URL.", "usage": "Contoh: -u http://127.0.0.1:8080 -silent"},
+    {"name": "whatweb", "label": "WhatWeb", "candidates": ["whatweb"], "category": "Web / Exploit", "icon": "eye", "ph": "http://127.0.0.1:8080",
+     "description": "Fingerprinting teknologi web server.", "usage": "Contoh: http://127.0.0.1:8080"},
+    {"name": "dirb", "label": "Dirb", "candidates": ["dirb"], "category": "Web / Exploit", "icon": "folder", "ph": "http://127.0.0.1:8080",
+     "description": "Scanner direktori web berbasis wordlist.", "usage": "Contoh: http://127.0.0.1:8080"},
+    {"name": "wfuzz", "label": "Wfuzz", "candidates": ["wfuzz"], "category": "Web / Exploit", "icon": "sliders", "ph": "-c -z file,/usr/share/wordlists/dirb/common.txt http://127.0.0.1:8080/FUZZ",
+     "description": "Fuzzing aplikasi web fleksibel.", "usage": "Contoh: -c -z file,/usr/share/wordlists/dirb/common.txt http://127.0.0.1:8080/FUZZ"},
+
+    # OSINT
+    {"name": "sherlock-project", "label": "Sherlock", "candidates": ["sherlock"], "category": "OSINT", "icon": "incognito", "ph": "username",
+     "description": "Pencarian username di banyak situs/media sosial.", "usage": "Contoh: username"},
+    {"name": "maigret", "label": "Maigret", "candidates": ["maigret"], "category": "OSINT", "icon": "mask", "ph": "username",
+     "description": "Pencarian username dengan cakupan situs lebih luas.", "usage": "Contoh: username"},
+    {"name": "holehe", "label": "Holehe", "candidates": ["holehe"], "category": "OSINT", "icon": "mail", "ph": "user@example.com",
+     "description": "Cek email terdaftar di layanan populer.", "usage": "Contoh: user@example.com"},
+    {"name": "theHarvester", "label": "theHarvester", "candidates": ["theHarvester", "theharvester"], "category": "OSINT", "icon": "wheat", "ph": "-d example.com -b all",
+     "description": "Pengumpul email, subdomain, dan host dari sumber terbuka.", "usage": "Contoh: -d example.com -b all"},
+    {"name": "spiderfoot", "label": "SpiderFoot", "candidates": ["spiderfoot", "sf"], "category": "OSINT", "icon": "spider", "ph": "-s 127.0.0.1",
+     "description": "Otomasi OSINT dan pemetaan intelijen ancaman.", "usage": "Contoh: -s 127.0.0.1"},
+    {"name": "ghunt", "label": "GHunt", "candidates": ["ghunt"], "category": "OSINT", "icon": "incognito", "ph": "--help",
+     "description": "Investigasi akun Google berdasarkan email.", "usage": "Contoh: --help"},
+    {"name": "ignorant", "label": "Ignorant", "candidates": ["ignorant"], "category": "OSINT", "icon": "pin", "ph": "--help",
+     "description": "Cek apakah nomor telepon terdaftar di layanan tertentu.", "usage": "Contoh: --help"},
+    {"name": "social-analyzer", "label": "Social Analyzer", "candidates": ["social-analyzer", "social_analyzer"], "category": "OSINT", "icon": "eye", "ph": "search --username username",
+     "description": "Analisis profil dan jejak media sosial.", "usage": "Contoh: search --username username"},
+    {"name": "emailharvester", "label": "EmailHarvester", "candidates": ["emailharvester", "EmailHarvester"], "category": "OSINT", "icon": "mail", "ph": "-d example.com",
+     "description": "Pengumpul alamat email dari mesin pencari.", "usage": "Contoh: -d example.com"},
+    {"name": "toutatis", "label": "Toutatis", "candidates": ["toutatis"], "category": "OSINT", "icon": "incognito", "ph": "--help",
+     "description": "Pengumpul informasi akun Instagram.", "usage": "Contoh: -u username"},
+    {"name": "blackbird", "label": "Blackbird", "candidates": ["blackbird"], "category": "OSINT", "icon": "search", "ph": "-u username",
+     "description": "Pencarian akun berdasarkan username/email di banyak situs.", "usage": "Contoh: -u username"},
+    {"name": "xsser", "label": "XSSer", "candidates": ["xsser"], "category": "OSINT", "icon": "bug", "ph": "--url http://127.0.0.1:8080",
+     "description": "Framework deteksi dan eksploitasi XSS.", "usage": "Contoh: --url http://127.0.0.1:8080"},
+    {"name": "photon", "label": "Photon", "candidates": ["photon"], "category": "OSINT", "icon": "globe", "ph": "-u http://127.0.0.1:8080",
+     "description": "Crawler OSINT cepat untuk mengumpulkan data dari situs target.", "usage": "Contoh: -u http://127.0.0.1:8080"},
+
+    # Network / RE
+    {"name": "tcpdump", "label": "Tcpdump", "candidates": ["tcpdump"], "category": "Network / RE", "icon": "eye", "ph": "-i any -c 5",
+     "description": "Sniffer dan analisis paket jaringan.", "usage": "Contoh: -i any -c 5"},
+    {"name": "bettercap", "label": "Bettercap", "candidates": ["bettercap"], "category": "Network / RE", "icon": "network", "ph": "-eval 'net.probe on; sleep 2; quit'",
+     "description": "Toolkit MITM, sniffing, dan reconnaissance jaringan.", "usage": "Contoh: -eval 'net.probe on; sleep 2; quit'"},
+    {"name": "hping3", "label": "hping3", "candidates": ["hping3"], "category": "Network / RE", "icon": "bomb", "ph": "-S -c 3 127.0.0.1",
+     "description": "Pengirim paket TCP/IP kustom untuk uji jaringan.", "usage": "Contoh: -S -c 3 127.0.0.1"},
+    {"name": "masscan", "label": "Masscan", "candidates": ["masscan"], "category": "Network / RE", "icon": "radar", "ph": "127.0.0.1 -p80 --rate 100",
+     "description": "Pemindai port berkecepatan tinggi.", "usage": "Contoh: 127.0.0.1 -p80 --rate 100"},
+    {"name": "aircrack-ng", "label": "Aircrack-ng", "candidates": ["aircrack-ng"], "category": "Network / RE", "icon": "network", "ph": "--help",
+     "description": "Audit keamanan jaringan Wi-Fi.", "usage": "Contoh: --help"},
+    {"name": "radare2", "label": "Radare2", "candidates": ["radare2"], "category": "Network / RE", "icon": "cpu", "ph": "-v",
+     "description": "Framework reverse engineering dan analisis biner.", "usage": "Contoh: -v"},
+    {"name": "ghidra", "label": "Ghidra", "candidates": ["ghidra"], "category": "Network / RE", "icon": "brain", "ph": "--help",
+     "description": "Suite reverse engineering NSA dengan decompiler.", "usage": "Contoh: analyzeHeadless /tmp/proj proj -import file.bin"},
+    {"name": "socat", "label": "Socat", "candidates": ["socat"], "category": "Network / RE", "icon": "terminal", "ph": "-V",
+     "description": "Relay dan manipulasi koneksi socket/pipe.", "usage": "Contoh: -V"},
+    {"name": "netcat-openbsd", "label": "Netcat", "candidates": ["nc"], "category": "Network / RE", "icon": "terminal", "ph": "-h",
+     "description": "Swiss-army knife TCP/IP untuk koneksi dan listener.", "usage": "Contoh: -l -p 4444"},
+    {"name": "openssh-client", "label": "OpenSSH Client", "candidates": ["ssh"], "category": "Network / RE", "icon": "terminal", "ph": "-V",
+     "description": "Klien SSH untuk akses jarak jauh/terowongan.", "usage": "Contoh: -V"},
+    {"name": "openssl", "label": "OpenSSL", "candidates": ["openssl"], "category": "Network / RE", "icon": "code", "ph": "version",
+     "description": "Toolkit kriptografi dan TLS.", "usage": "Contoh: version"},
+    {"name": "curl", "label": "curl", "candidates": ["curl"], "category": "Network / RE", "icon": "globe", "ph": "-I http://127.0.0.1:5000/",
+     "description": "Transfer data HTTP/HTTPS dan protokol lain.", "usage": "Contoh: -I http://127.0.0.1:5000/"},
+    {"name": "wget", "label": "Wget", "candidates": ["wget"], "category": "Network / RE", "icon": "globe", "ph": "--spider http://127.0.0.1:5000/",
+     "description": "Pengunduh file dari web/HTTP/FTP.", "usage": "Contoh: --spider http://127.0.0.1:5000/"},
+    {"name": "jq", "label": "jq", "candidates": ["jq"], "category": "Network / RE", "icon": "sliders", "ph": "--version",
+     "description": "Pemroses dan filter JSON baris perintah.", "usage": "Contoh: --version"},
+]
+
+def _all_linux_candidates():
+    cmds = []
+    for spec in LINUX_TOOL_SPECS:
+        for c in spec["candidates"]:
+            if c not in cmds:
+                cmds.append(c)
+    return cmds
+
+def check_linux_tools():
+    """Cek ketersediaan tool di dalam proot (hanya PATH Ubuntu, bukan Termux)."""
+    cmds = _all_linux_candidates()
+    loop = " ".join(shlex.quote(c) for c in cmds)
+    script = (
+        "export PATH=" + shlex.quote(LINUX_PATH) + "; "
+        "for c in " + loop + "; do "
+        "if command -v \"$c\" >/dev/null 2>&1; then echo \"OK $c\"; else echo \"MISS $c\"; fi; "
+        "done"
+    )
+    try:
+        out = subprocess.check_output(
+            ["proot-distro", "login", DISTRO_NAME, "--", "bash", "-c", script],
+            stderr=subprocess.STDOUT, text=True, timeout=45
+        )
+    except Exception as e:
+        return [], cmds, str(e)
+    found = set()
+    for line in out.splitlines():
+        if line.startswith("OK "):
+            found.add(line[3:].strip())
+    tools = []
+    missing = []
+    for spec in LINUX_TOOL_SPECS:
+        cmd = next((c for c in spec["candidates"] if c in found), None)
+        if cmd:
+            tools.append({
+                "name": spec["name"], "label": spec["label"], "command": cmd,
+                "category": spec["category"], "icon": spec["icon"], "ph": spec["ph"],
+                "description": spec["description"], "usage": spec["usage"], "status": "OK"
+            })
+        else:
+            missing.append(spec["name"])
+    return tools, missing, None
+
+def resolve_linux_tool(tool):
+    """Kembalikan (spec, actual_command) untuk tool yang diizinkan, atau (None, None)."""
+    t = (tool or "").strip()
+    if not t:
+        return None, None
+    for spec in LINUX_TOOL_SPECS:
+        if t == spec["name"] or t == spec["label"] or t in spec["candidates"]:
+            return spec, t if t in spec["candidates"] else spec["candidates"][0]
+    low = t.lower()
+    for spec in LINUX_TOOL_SPECS:
+        if low == spec["name"].lower() or low == spec["label"].lower():
+            return spec, spec["candidates"][0]
+    return None, None
+
 HTML = r'''
 <!DOCTYPE html>
 <html lang="id">
@@ -402,6 +564,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     {id:'linux', name:'LINUX', icon:'terminal', tools:[
       {id:'linux_terminal', name:'Terminal Linux', icon:'terminal', frame:'http://127.0.0.1:7681'}
     ]},
+    {id:'linux_tools', name:'LINUX TOOLS', icon:'cpu', tools:[]},
     {id:'osint', name:'OSINT', icon:'search', tools:[
       {id:'sherlock', name:'Sherlock', icon:'incognito', ph:'username'},
       {id:'maigret', name:'Maigret', icon:'mask', ph:'username'},
@@ -584,31 +747,91 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   const catCount = document.getElementById('catCount');
   const catTools = document.getElementById('catTools');
   const catBack = document.getElementById('catBack');
+  let activeCatId = null;
 
   let total = 0;
-  CATS.forEach(c => total += c.tools.length);
-  document.getElementById('chipTotal').textContent = total;
-  document.getElementById('stModules').textContent = total;
-  document.getElementById('stCats').textContent = CATS.length;
+  const chipTotal = document.getElementById('chipTotal');
+  const stModules = document.getElementById('stModules');
+  const stCats = document.getElementById('stCats');
 
-  CATS.forEach(cat => {
-    const box = document.createElement('button');
-    box.className = 'cat-box';
-    box.dataset.id = cat.id;
-    box.innerHTML = `
-      <div class="top">
-        <span class="cat-badge"><svg><use href="#i-${cat.icon}"/></svg></span>
-        <span class="cat-title">${cat.name}</span>
-      </div>
-      <div class="cat-meta">
-        <span class="cat-count">${cat.tools.length} tools</span>
-      </div>`;
-    box.addEventListener('click', () => {
-      if(navigator.vibrate) navigator.vibrate(12);
-      showCat(cat, true);
+  function recomputeStats(){
+    total = 0;
+    CATS.forEach(c => total += c.tools.length);
+    chipTotal.textContent = total;
+    stModules.textContent = total;
+    stCats.textContent = CATS.length;
+  }
+
+  function renderHome(){
+    grid.innerHTML = '';
+    CATS.forEach(cat => {
+      const box = document.createElement('button');
+      box.className = 'cat-box';
+      box.dataset.id = cat.id;
+      box.innerHTML = `
+        <div class="top">
+          <span class="cat-badge"><svg><use href="#i-${cat.icon}"/></svg></span>
+          <span class="cat-title">${cat.name}</span>
+        </div>
+        <div class="cat-meta">
+          <span class="cat-count">${cat.tools.length} tools</span>
+        </div>`;
+      box.addEventListener('click', () => {
+        if(navigator.vibrate) navigator.vibrate(12);
+        showCat(cat, true);
+      });
+      grid.appendChild(box);
     });
-    grid.appendChild(box);
-  });
+  }
+
+  let linuxToolsLoading = false;
+  let linuxToolsLoaded = false;
+
+  function showLinuxToolsMessage(text){
+    catTools.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#7f978d;font:10px/1.6 \'Courier New\',monospace;letter-spacing:.1em">' + text + '</div>';
+  }
+
+  function loadLinuxTools(){
+    if(linuxToolsLoading || linuxToolsLoaded) return;
+    linuxToolsLoading = true;
+    fetch('/api/linux-tools', { cache: 'no-store' })
+      .then(resp => {
+        if(!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(data => {
+        const cat = CATS.find(c => c.id === 'linux_tools');
+        const tools = Array.isArray(data.tools) ? data.tools : [];
+        if(!cat) return;
+        cat.tools = tools.map(t => ({
+          id: 'linux_' + String(t.name || t.command || '').replace(/[^a-zA-Z0-9_]/g, '_'),
+          name: t.label || t.name,
+          icon: t.icon || 'terminal',
+          ph: t.ph || 'argumen',
+          linux: true,
+          command: t.command || t.name,
+          description: t.description || '',
+          usage: t.usage || '',
+          category: t.category || ''
+        }));
+        linuxToolsLoaded = true;
+        recomputeStats();
+        renderHome();
+        if(activeCatId === 'linux_tools') showCat(cat, false);
+      })
+      .catch(err => {
+        if(activeCatId === 'linux_tools'){
+          showLinuxToolsMessage('GAGAL MEMUAT TOOL LINUX: ' + String(err && err.message ? err.message : err).toUpperCase());
+        }
+      })
+      .finally(() => {
+        linuxToolsLoading = false;
+      });
+  }
+
+  recomputeStats();
+  renderHome();
+  loadLinuxTools();
 
   // EXPLAIN
   const explain = document.getElementById('explain');
@@ -620,7 +843,9 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 
   function openExplain(tool){
     pendingTool = tool;
-    const meta = TOOL_META[tool.id] || { f:'Kegunaan belum diisi.', u:'Masukkan target lalu jalankan.' };
+    const meta = tool.linux
+      ? { f: tool.description || 'Tool Linux di dalam proot Ubuntu.', u: 'Argumen: ' + (tool.usage || '--help') }
+      : (TOOL_META[tool.id] || { f:'Kegunaan belum diisi.', u:'Masukkan target lalu jalankan.' });
     exTitle.textContent = tool.name.toUpperCase();
     exFunc.textContent = meta.f;
     exUse.textContent = meta.u;
@@ -638,6 +863,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     if(!t) return;
     if(t.frame) openFrame(t.frame, t.name);
     else if(t.info) showInfo(t.name, t.info);
+    else if(t.linux) openLinuxRun(t);
     else openRun(t.id, t.name, t.ph);
   });
 
@@ -654,6 +880,9 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
         <span class="nm">${t.name}</span>
       </button>`;
     }).join('');
+    if(cat.tools.length === 0){
+      catTools.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#7f978d;font:10px/1.6 \'Courier New\',monospace;letter-spacing:.1em">MEMUAT TOOL LINUX DARI PROOT UBUNTU...</div>';
+    }
 
     catTools.querySelectorAll('.tool').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -666,6 +895,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   }
 
   function showCat(cat, push){
+    activeCatId = cat.id;
     catTitle.textContent = cat.name;
     catBadge.innerHTML = `<svg><use href="#i-${cat.icon}"/></svg>`;
     catCount.textContent = cat.tools.length + ' tools';
@@ -678,6 +908,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   }
 
   function showHome(push){
+    activeCatId = null;
     catView.classList.remove('active');
     homeView.classList.add('active');
     window.scrollTo(0, 0);
@@ -723,11 +954,16 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
   const runStatus = document.getElementById('runStatus');
 
   let currentTool = null;
+  let currentLinuxTool = null;
+  let runMode = 'azura';
   let es = null;
+  let streamAbort = null;
   let closeTimer = null;
 
   function openRun(id, name, ph){
+    runMode = 'azura';
     currentTool = id;
+    currentLinuxTool = null;
     runTitle.textContent = name.toUpperCase();
     runTarget.value = '';
     runTarget.placeholder = ph || 'target';
@@ -743,9 +979,29 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     setTimeout(() => runTarget.focus(), 200);
   }
 
+  function openLinuxRun(tool){
+    runMode = 'linux';
+    currentTool = null;
+    currentLinuxTool = tool.command || tool.name;
+    runTitle.textContent = 'LINUX // ' + String(tool.name || '').toUpperCase();
+    runTarget.value = '';
+    runTarget.placeholder = tool.ph || 'argumen tool (contoh: --help)';
+    runInput.style.display = 'flex';
+    runTerm.classList.remove('show');
+    runTerm.innerHTML = '';
+    runBar.classList.remove('show');
+    runFoot.classList.remove('show');
+    runSpin.classList.remove('done');
+    runStatus.textContent = 'Idle';
+    if(closeTimer){ clearTimeout(closeTimer); closeTimer = null; }
+    run.classList.add('show');
+    setTimeout(() => runTarget.focus(), 200);
+  }
+
   function closeRun(){
     run.classList.remove('show');
     if(es){ es.close(); es = null; }
+    if(streamAbort){ try { streamAbort.abort(); } catch(err) {} streamAbort = null; }
     if(closeTimer){ clearTimeout(closeTimer); closeTimer = null; }
   }
   window.closeRun = closeRun;
@@ -768,9 +1024,116 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     return 'info';
   }
 
+  function finishStream(statusText){
+    runStatus.textContent = statusText;
+    runSpin.classList.add('done');
+    runBar.classList.remove('show');
+    if(es){ es.close(); es = null; }
+    if(closeTimer){ clearTimeout(closeTimer); }
+    closeTimer = setTimeout(() => closeRun(), 1600);
+  }
+
+  function handleStreamMessage(msg){
+    if(!msg) return;
+    if(msg.done){
+      finishStream('Completed');
+      return;
+    }
+    if(typeof msg.line === 'string'){
+      appendLine(msg.line, classify(msg.line));
+      const l = msg.line.toLowerCase();
+      if(l.includes('starting') || l.includes('init')) runStatus.textContent = 'Running';
+      else if(l.includes('scan') || l.includes('enum')) runStatus.textContent = 'Scanning target';
+      else if(l.includes('found') || l.includes('vuln')) runStatus.textContent = 'Analyzing results';
+      else runStatus.textContent = 'Running';
+    }
+  }
+
+  function handleStreamError(text){
+    appendLine(text, 'err');
+    runStatus.textContent = 'Error';
+    runSpin.classList.add('done');
+    runBar.classList.remove('show');
+    if(es){ es.close(); es = null; }
+    if(closeTimer){ clearTimeout(closeTimer); }
+    closeTimer = setTimeout(() => closeRun(), 1600);
+  }
+
+  function processSseBlock(block, cb){
+    const lines = String(block || '').split('\n');
+    for(const line of lines){
+      if(!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if(!raw) continue;
+      try { cb(JSON.parse(raw)); } catch(err) {}
+    }
+  }
+
+  async function startLinuxStream(args){
+    const controller = new AbortController();
+    streamAbort = controller;
+    let finished = false;
+    try {
+      const resp = await fetch('/api/run-linux', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: currentLinuxTool, args: args }),
+        signal: controller.signal
+      });
+      if(!resp.ok){
+        let detail = 'HTTP ' + resp.status;
+        try {
+          const j = await resp.json();
+          if(j && j.error) detail = j.error;
+        } catch(err) {}
+        throw new Error(detail);
+      }
+      if(!resp.body || !resp.body.getReader){
+        const text = await resp.text();
+        const blocks = text.split('\n\n');
+        blocks.forEach(block => processSseBlock(block, msg => {
+          if(msg && msg.done) finished = true;
+          handleStreamMessage(msg);
+        }));
+      } else {
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while(true){
+          const chunk = await reader.read();
+          if(chunk.done) break;
+          buf += decoder.decode(chunk.value, { stream: true });
+          let sep;
+          while((sep = buf.indexOf('\n\n')) !== -1){
+            const block = buf.slice(0, sep);
+            buf = buf.slice(sep + 2);
+            processSseBlock(block, msg => {
+              if(msg && msg.done) finished = true;
+              handleStreamMessage(msg);
+            });
+          }
+        }
+        if(buf.trim()){
+          processSseBlock(buf, msg => {
+            if(msg && msg.done) finished = true;
+            handleStreamMessage(msg);
+          });
+        }
+      }
+      if(!finished && runStatus.textContent !== 'Error'){
+        finishStream('Completed');
+      }
+    } catch(err){
+      if(err && err.name === 'AbortError') return;
+      handleStreamError('[ERR] ' + (err && err.message ? err.message : 'request failed'));
+    } finally {
+      if(streamAbort === controller) streamAbort = null;
+    }
+  }
+
   function startRun(){
     const target = runTarget.value.trim();
-    if(!target){
+    if(runMode === 'azura' && !target){
       runTarget.style.borderColor = 'var(--r)';
       runTarget.placeholder = 'target required';
       runTarget.focus();
@@ -778,6 +1141,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
       return;
     }
     if(es){ es.close(); es = null; }
+    if(streamAbort){ try { streamAbort.abort(); } catch(err) {} streamAbort = null; }
     if(closeTimer){ clearTimeout(closeTimer); closeTimer = null; }
 
     runInput.style.display = 'none';
@@ -788,6 +1152,11 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     runSpin.classList.remove('done');
     runStatus.textContent = 'Initializing';
 
+    if(runMode === 'linux'){
+      startLinuxStream(target);
+      return;
+    }
+
     const url = '/api/stream?tool=' + encodeURIComponent(currentTool) +
                 '&target=' + encodeURIComponent(target);
 
@@ -796,30 +1165,11 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
     es.onmessage = function(e){
       let msg;
       try { msg = JSON.parse(e.data); } catch(err) { return; }
-      if(msg.done){
-        runStatus.textContent = 'Completed';
-        runSpin.classList.add('done');
-        runBar.classList.remove('show');
-        if(es){ es.close(); es = null; }
-        closeTimer = setTimeout(() => closeRun(), 1600);
-        return;
-      }
-      if(typeof msg.line === 'string'){
-        appendLine(msg.line, classify(msg.line));
-        const l = msg.line.toLowerCase();
-        if(l.includes('starting') || l.includes('init')) runStatus.textContent = 'Scanning';
-        else if(l.includes('scan') || l.includes('enum')) runStatus.textContent = 'Scanning target';
-        else if(l.includes('found') || l.includes('vuln')) runStatus.textContent = 'Analyzing results';
-      }
+      handleStreamMessage(msg);
     };
 
     es.onerror = function(){
-      appendLine('[ERR] connection closed or server error', 'err');
-      runStatus.textContent = 'Error';
-      runSpin.classList.add('done');
-      runBar.classList.remove('show');
-      if(es){ es.close(); es = null; }
-      closeTimer = setTimeout(() => closeRun(), 1600);
+      handleStreamError('[ERR] connection closed or server error');
     };
   }
 
@@ -992,6 +1342,84 @@ def api_stream():
         except GeneratorExit:
             try: p.kill()
             except Exception: pass
+            raise
+        finally:
+            t.cancel()
+        if killed['v']:
+            yield 'data: ' + json.dumps({"line": "[TIMEOUT] 300s limit reached"}) + '\n\n'
+        yield 'data: ' + json.dumps({"done": True}) + '\n\n'
+
+    return Response(gen(), mimetype='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+@app.route('/api/linux-tools')
+def api_linux_tools():
+    tools, missing, err = check_linux_tools()
+    payload = {"tools": tools, "missing": missing, "count": len(tools), "status": "OK"}
+    if err:
+        payload["error"] = err
+    return Response(json.dumps(payload), mimetype='application/json',
+                    headers={'Cache-Control': 'no-store'})
+
+@app.route('/api/run-linux', methods=['POST'])
+def api_run_linux():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    tool = data.get('tool', '')
+    args = data.get('args', '')
+    if not isinstance(args, str):
+        args = '' if args is None else str(args)
+    spec, cmd = resolve_linux_tool(tool)
+    if not spec:
+        return Response(json.dumps({"error": "unknown tool"}), status=400,
+                        mimetype='application/json')
+    try:
+        parts = shlex.split(args)
+    except ValueError as e:
+        return Response(json.dumps({"error": "invalid args: " + str(e)}), status=400,
+                        mimetype='application/json')
+
+    inner = shlex.join([cmd] + parts)
+    shell_cmd = "export PATH=" + shlex.quote(LINUX_PATH) + "; " + inner
+    preview = "$ " + inner
+
+    def gen():
+        yield 'data: ' + json.dumps({"line": preview}) + '\n\n'
+        proc = None
+        killed = {'v': False}
+        try:
+            proc = subprocess.Popen(
+                ["proot-distro", "login", DISTRO_NAME, "--", "bash", "-c", shell_cmd],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        except Exception as e:
+            yield 'data: ' + json.dumps({"line": "[ERR] " + str(e)}) + '\n\n'
+            yield 'data: ' + json.dumps({"done": True}) + '\n\n'
+            return
+
+        def killer():
+            killed['v'] = True
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        t = threading.Timer(300, killer)
+        t.start()
+        try:
+            for line in iter(proc.stdout.readline, ''):
+                if line == '':
+                    break
+                yield 'data: ' + json.dumps({"line": line.rstrip('\n')}) + '\n\n'
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+            proc.wait()
+        except GeneratorExit:
+            try:
+                proc.kill()
+            except Exception:
+                pass
             raise
         finally:
             t.cancel()

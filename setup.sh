@@ -46,8 +46,9 @@ install_asset() {
 }
 
 install_asset "server.py" "$APP_DIR/server.py"
+install_asset "install_linux_tools.sh" "$APP_DIR/install_linux_tools.sh"
 install_asset "start-linux.sh" "$HOME_DIR/start-linux.sh"
-chmod +x "$HOME_DIR/start-linux.sh"
+chmod +x "$HOME_DIR/start-linux.sh" "$APP_DIR/install_linux_tools.sh"
 
 # 4. Pastikan container Ubuntu terpasang
 if ! proot-distro list 2>&1 | grep -qE '^[[:space:]]*\*[[:space:]]+ubuntu[[:space:]]*$'; then
@@ -66,7 +67,14 @@ else
     say "ttyd sudah tersedia di Ubuntu"
 fi
 
-# 6. Verifikasi singkat
+# 6. Pasang semua tool Linux di dalam Ubuntu (idempotent, non-interaktif)
+if [ "${AZURA_SKIP_LINUX_TOOLS:-0}" != "1" ]; then
+    say "Memasang tool Linux di dalam Ubuntu (nmap, sqlmap, metasploit, OSINT, RE, dll)"
+    proot-distro login ubuntu -- bash "$APP_DIR/install_linux_tools.sh" || \
+        say "Sebagian tool gagal dipasang; cek /tmp/azura_tools_install.log di dalam Ubuntu"
+fi
+
+# 7. Verifikasi singkat
 proot-distro login ubuntu -- bash -lc 'cat /etc/os-release | sed -n "s/^PRETTY_NAME=\"\\(.*\\)\"/Ubuntu: \\1/p"; ttyd --version' || true
 
 say "Setup selesai."

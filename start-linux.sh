@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # start-linux.sh - Jalankan terminal web Ubuntu (ttyd :7681) + dasbor Azura (Flask :5000).
 # Non-interaktif, aman dijalankan ulang (tidak menimpa data pengguna).
-# Log: ~/ttyd.log, ~/azura-linux.log
+# Log: ~/ttyd.log, ~/azura_linux.log
 
 set -u
 
@@ -10,8 +10,8 @@ APP_DIR="$HOME_DIR/azura-linux"
 TTYD_PORT="${AZURA_TTYD_PORT:-7681}"
 FLASK_PORT="${AZURA_FLASK_PORT:-5000}"
 TTYD_LOG="$HOME_DIR/ttyd.log"
-FLASK_LOG="$HOME_DIR/azura-linux.log"
-URL_FILE="$HOME_DIR/linux_apk_url.txt"
+FLASK_LOG="$HOME_DIR/azura_linux.log"
+URL_FILE="$HOME_DIR/linux_urls.txt"
 
 port_in_use() {
     python3 - "$1" <<'PY' >/dev/null 2>&1
@@ -96,15 +96,21 @@ for _ in $(seq 1 20); do
     sleep 0.5
 done
 
-echo "http://127.0.0.1:${TTYD_PORT}/" > "$URL_FILE"
+cat > "$URL_FILE" <<EOF
+TTYD_URL=http://127.0.0.1:${TTYD_PORT}/
+DASHBOARD_URL=http://127.0.0.1:${FLASK_PORT}/
+EOF
+echo "http://127.0.0.1:${TTYD_PORT}/" > "$HOME_DIR/linux_apk_url.txt"
 
 TTYD_CODE="$(http_code "http://127.0.0.1:${TTYD_PORT}/")"
 FLASK_CODE="$(http_code "http://127.0.0.1:${FLASK_PORT}/")"
 
-echo "[*] Distro : $DISTRO"
-echo "[*] ttyd   : http://127.0.0.1:${TTYD_PORT}/ (HTTP ${TTYD_CODE:-000})"
-echo "[*] Flask  : http://127.0.0.1:${FLASK_PORT}/ (HTTP ${FLASK_CODE:-000})"
-echo "[*] URL terminal disimpan di: $URL_FILE"
+{
+    echo "[*] Distro : $DISTRO"
+    echo "[*] ttyd   : http://127.0.0.1:${TTYD_PORT}/ (HTTP ${TTYD_CODE:-000})"
+    echo "[*] Flask  : http://127.0.0.1:${FLASK_PORT}/ (HTTP ${FLASK_CODE:-000})"
+    echo "[*] URL disimpan di: $URL_FILE"
+} | tee -a "$FLASK_LOG"
 
 if [ "$TTYD_CODE" = "200" ] && [ "$FLASK_CODE" = "200" ]; then
     echo "[OK] Azura Linux siap. Buka APK Azura Linux atau http://127.0.0.1:${FLASK_PORT}/"
