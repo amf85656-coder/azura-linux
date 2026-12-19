@@ -1,3 +1,7 @@
 .output/
 __pycache__/
 *.pyc
+.setup-tmp/
+install-log.txt
+urls.txt
+.distro

@@ -50,7 +50,32 @@ def build_cmd(tool, target):
         target = target.rstrip("/") + "/FUZZ"
     return tpl.replace("{t}", shlex.quote(target))
 
-DISTRO_NAME = "ubuntu"
+def _detect_distro():
+    # Distro dipilih oleh setup.sh dan disimpan di /tmp/azura-distro.
+    # Di Termux native /tmp tidak writable -> cek juga $PREFIX/tmp/azura-distro,
+    # ~/azura-linux/.distro, dan env AZURA_DISTRO.
+    prefix = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
+    home = os.path.expanduser("~")
+    sources = [
+        "/tmp/azura-distro",
+        os.path.join(prefix, "tmp", "azura-distro"),
+        os.path.join(home, "azura-linux", ".distro"),
+        "env",
+    ]
+    for src in sources:
+        try:
+            if src == "env":
+                d = os.environ.get("AZURA_DISTRO", "").strip().lower()
+            else:
+                with open(src) as f:
+                    d = f.read().strip().lower()
+        except Exception:
+            d = ""
+        if d in ("ubuntu", "debian", "alpine"):
+            return d
+    return "ubuntu"
+
+DISTRO_NAME = _detect_distro()
 LINUX_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # Spesifikasi tool Linux yang berjalan DI DALAM proot Ubuntu.

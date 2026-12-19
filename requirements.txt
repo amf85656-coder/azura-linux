@@ -1,0 +1,15 @@
+flask
+requests
+colorama
+sqlalchemy
+aiodns
+tomli
+langdetect
+requests-futures
+PySocks
+stem
+dnspython
+aiohttp
+beautifulsoup4
+netaddr
+pyyaml

@@ -1,0 +1,79 @@
+# Azura Linux - daftar tool Linux yang di-install setup.sh ke dalam proot distro.
+# Format satu entri per baris; baris komentar diawali '#'.
+#
+# Penanda kategori:
+#   apt      : paket apt (Ubuntu/Debian)
+#   pip      : paket Python (pip, dipasang di /opt/azura-venv lalu di-symlink)
+#   go       : <nama-perintah> <module@version>  (go install)
+#   gem      : permata Ruby (gem install)
+#   git      : <nama> <url-repo>  (git clone ke /root/<nama>)
+#   opsional : dipasang jika ruang penyimpanan cukup (> 4 GB)
+
+# apt packages
+nmap
+nikto
+sqlmap
+tcpdump
+hydra
+john
+hashcat
+git
+curl
+wget
+jq
+openssl
+netcat-openbsd
+socat
+ruby
+perl
+python3
+python3-pip
+python3-venv
+build-essential
+libpcap-dev
+libpq-dev
+golang-go
+ttyd
+ffuf
+gobuster
+ca-certificates
+
+# pip packages
+sherlock-project
+maigret
+holehe
+sqlmap
+ignorant
+social-analyzer
+emailharvester
+toutatis
+theHarvester
+spiderfoot
+ghunt
+blackbird
+xsser
+
+# go tools
+ffuf github.com/ffuf/ffuf/v2@latest
+gobuster github.com/OJ/gobuster/v3@latest
+nuclei github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+subfinder github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+httpx github.com/projectdiscovery/httpx/cmd/httpx@latest
+amass github.com/owasp-amass/amass/v4/cmd/amass@latest
+dalfox github.com/hahwul/dalfox/v2@latest
+
+# ruby / gem
+wpscan
+
+# git repos
+commix https://github.com/commixproject/commix.git
+router-sploit https://github.com/threat9/routersploit.git
+wifite2 https://github.com/derv82/wifite2.git
+
+# opsional jika muat
+metasploit-framework
+radare2
+bettercap
+masscan
+aircrack-ng
+hping3
